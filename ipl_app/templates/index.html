@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IPL Winner Predictor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Rajdhani:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #12121a;
+    --surface2: #1a1a26;
+    --border: #2a2a3e;
+    --accent: #FF6B00;
+    --accent2: #FFB800;
+    --blue: #00C2FF;
+    --green: #00FF88;
+    --red: #FF3355;
+    --text: #E8E8F0;
+    --muted: #7070A0;
+    --glow: rgba(255,107,0,0.15);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Animated background grid */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(255,107,0,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,107,0,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Ambient glow orbs */
+  .orb {
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(80px);
+    pointer-events: none;
+    z-index: 0;
+    animation: floatOrb 8s ease-in-out infinite;
+  }
+  .orb-1 { width: 400px; height: 400px; background: rgba(255,107,0,0.08); top: -100px; right: -100px; animation-delay: 0s; }
+  .orb-2 { width: 300px; height: 300px; background: rgba(0,194,255,0.06); bottom: 0; left: -100px; animation-delay: 3s; }
+  .orb-3 { width: 200px; height: 200px; background: rgba(255,184,0,0.05); top: 40%; left: 40%; animation-delay: 5s; }
+
+  @keyframes floatOrb {
+    0%, 100% { transform: translate(0, 0); }
+    50% { transform: translate(20px, -20px); }
+  }
+
+  /* Header */
+  header {
+    position: relative;
+    z-index: 10;
+    padding: 2rem 2rem 0;
+    text-align: center;
+  }
+
+  .logo-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    background: rgba(255,107,0,0.1);
+    border: 1px solid rgba(255,107,0,0.3);
+    padding: 0.35rem 1rem;
+    border-radius: 2px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--accent);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    margin-bottom: 1rem;
+  }
+  .logo-badge::before {
+    content: '●';
+    animation: blink 1.5s step-end infinite;
+  }
+  @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.2; } }
+
+  h1 {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(3rem, 8vw, 6rem);
+    letter-spacing: 0.04em;
+    line-height: 0.9;
+    background: linear-gradient(135deg, #FF6B00 0%, #FFB800 40%, #FFFFFF 70%, #FF6B00 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    position: relative;
+  }
+
+  .subtitle {
+    color: var(--muted);
+    font-size: 1rem;
+    font-weight: 500;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    margin-top: 0.5rem;
+    font-family: 'IBM Plex Mono', monospace;
+  }
+
+  .stats-strip {
+    display: flex;
+    justify-content: center;
+    gap: 3rem;
+    margin-top: 2rem;
+    padding: 1rem 2rem;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    background: rgba(255,107,0,0.02);
+  }
+  .stat-item { text-align: center; }
+  .stat-num {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.8rem;
+    color: var(--accent);
+    line-height: 1;
+  }
+  .stat-label {
+    font-size: 0.65rem;
+    color: var(--muted);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    font-family: 'IBM Plex Mono', monospace;
+  }
+
+  /* Main layout */
+  main {
+    position: relative;
+    z-index: 10;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 3rem 2rem;
+    display: grid;
+    grid-template-columns: 1fr 380px;
+    gap: 2rem;
+    align-items: start;
+  }
+
+  /* Prediction form */
+  .form-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+
+  .panel-header {
+    background: linear-gradient(135deg, rgba(255,107,0,0.15), rgba(255,184,0,0.05));
+    border-bottom: 1px solid var(--border);
+    padding: 1.25rem 1.5rem;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  .panel-icon {
+    width: 32px; height: 32px;
+    background: var(--accent);
+    border-radius: 2px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1rem;
+  }
+  .panel-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.3rem;
+    letter-spacing: 0.05em;
+  }
+  .panel-step {
+    margin-left: auto;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--muted);
+    background: var(--surface2);
+    padding: 0.25rem 0.6rem;
+    border-radius: 2px;
+    border: 1px solid var(--border);
+  }
+
+  .form-body { padding: 1.5rem; }
+
+  /* VS matchup layout */
+  .matchup-row {
+    display: grid;
+    grid-template-columns: 1fr 50px 1fr;
+    gap: 0.75rem;
+    align-items: end;
+    margin-bottom: 1.5rem;
+  }
+  .vs-badge {
+    text-align: center;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.5rem;
+    color: var(--accent);
+    padding-bottom: 0.5rem;
+  }
+
+  .form-group { margin-bottom: 1.25rem; }
+  .form-label {
+    display: block;
+    font-size: 0.65rem;
+    font-family: 'IBM Plex Mono', monospace;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 0.4rem;
+  }
+
+  select, .toss-picker {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 0.65rem 0.9rem;
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 0.95rem;
+    font-weight: 600;
+    border-radius: 2px;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    cursor: pointer;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%237070A0' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.75rem center;
+  }
+  select:focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(255,107,0,0.15); }
+  select option { background: #1a1a26; }
+
+  /* Toss decision toggle */
+  .toggle-group {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+  }
+  .toggle-btn {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    padding: 0.65rem;
+    text-align: center;
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 0.9rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.2s;
+    border-radius: 2px;
+  }
+  .toggle-btn.active {
+    background: rgba(255,107,0,0.15);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .toggle-btn:hover:not(.active) { border-color: var(--muted); color: var(--text); }
+
+  /* Predict button */
+  .predict-btn {
+    width: 100%;
+    background: linear-gradient(135deg, #FF6B00, #FFB800);
+    border: none;
+    color: #000;
+    padding: 1rem;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.4rem;
+    letter-spacing: 0.1em;
+    cursor: pointer;
+    border-radius: 2px;
+    transition: opacity 0.2s, transform 0.1s;
+    margin-top: 0.5rem;
+    position: relative;
+    overflow: hidden;
+  }
+  .predict-btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(255,255,255,0.2), transparent);
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .predict-btn:hover::before { opacity: 1; }
+  .predict-btn:active { transform: scale(0.99); }
+  .predict-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  /* Result panel */
+  .result-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+    display: none;
+    animation: slideUp 0.4s ease;
+  }
+  @keyframes slideUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .result-winner-card {
+    background: linear-gradient(135deg, rgba(255,107,0,0.12), rgba(255,184,0,0.06));
+    border-bottom: 1px solid var(--border);
+    padding: 2rem 1.5rem;
+    text-align: center;
+    position: relative;
+  }
+  .result-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.3em;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 0.75rem;
+  }
+  .trophy { font-size: 2rem; margin-bottom: 0.5rem; }
+  .winner-name {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 2rem;
+    letter-spacing: 0.05em;
+    color: var(--accent2);
+    line-height: 1;
+  }
+  .confidence-pill {
+    display: inline-block;
+    background: rgba(0,255,136,0.1);
+    border: 1px solid rgba(0,255,136,0.3);
+    color: var(--green);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.75rem;
+    padding: 0.3rem 0.8rem;
+    border-radius: 20px;
+    margin-top: 0.75rem;
+    font-weight: 600;
+  }
+
+  /* Win probability bars */
+  .prob-section { padding: 1.5rem; }
+  .prob-header {
+    font-size: 0.65rem;
+    font-family: 'IBM Plex Mono', monospace;
+    letter-spacing: 0.2em;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 1rem;
+  }
+
+  .prob-row { margin-bottom: 1rem; }
+  .prob-meta {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 0.4rem;
+    align-items: center;
+  }
+  .prob-team {
+    font-weight: 700;
+    font-size: 0.9rem;
+    letter-spacing: 0.05em;
+  }
+  .prob-pct {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.85rem;
+    font-weight: 600;
+  }
+  .prob-bar-track {
+    height: 8px;
+    background: var(--surface2);
+    border-radius: 1px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+  }
+  .prob-bar-fill {
+    height: 100%;
+    border-radius: 1px;
+    transition: width 0.8s cubic-bezier(0.34, 1.56, 0.64, 1);
+    width: 0%;
+  }
+  .bar-t1 { background: linear-gradient(90deg, var(--accent), var(--accent2)); }
+  .bar-t2 { background: linear-gradient(90deg, var(--blue), #7B61FF); }
+
+  /* Insights */
+  .insights-section {
+    padding: 0 1.5rem 1.5rem;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.6rem;
+  }
+  .insight-chip {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    padding: 0.6rem 0.75rem;
+  }
+  .insight-key {
+    font-size: 0.6rem;
+    font-family: 'IBM Plex Mono', monospace;
+    color: var(--muted);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    margin-bottom: 0.2rem;
+  }
+  .insight-val {
+    font-weight: 700;
+    font-size: 0.85rem;
+    color: var(--text);
+  }
+  .insight-val.positive { color: var(--green); }
+  .insight-val.neutral { color: var(--accent2); }
+
+  /* Right sidebar — stats */
+  .sidebar { display: flex; flex-direction: column; gap: 1.5rem; }
+
+  .stats-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+
+  .leaderboard { padding: 0.25rem 0; }
+  .lb-row {
+    display: grid;
+    grid-template-columns: 2rem 1fr 3.5rem;
+    align-items: center;
+    padding: 0.65rem 1.25rem;
+    border-bottom: 1px solid rgba(42,42,62,0.5);
+    transition: background 0.15s;
+  }
+  .lb-row:last-child { border-bottom: none; }
+  .lb-row:hover { background: rgba(255,107,0,0.03); }
+  .lb-rank {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--muted);
+  }
+  .lb-rank.gold { color: #FFB800; font-weight: 700; }
+  .lb-rank.silver { color: #C0C0C0; font-weight: 700; }
+  .lb-rank.bronze { color: #CD7F32; font-weight: 700; }
+  .lb-team { font-weight: 700; font-size: 0.85rem; }
+  .lb-wins {
+    text-align: right;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.8rem;
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .win-bar {
+    height: 2px;
+    margin-top: 0.2rem;
+    background: linear-gradient(90deg, var(--accent), transparent);
+    border-radius: 1px;
+    max-width: 100%;
+  }
+
+  /* Toss fact card */
+  .fact-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 1.25rem;
+  }
+  .fact-title {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.2em;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 1rem;
+  }
+  .fact-stat {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.75rem;
+  }
+  .fact-label { font-size: 0.85rem; font-weight: 600; }
+  .fact-value {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.3rem;
+    color: var(--accent);
+  }
+  .fact-bar-track {
+    height: 4px;
+    background: var(--surface2);
+    border-radius: 2px;
+    margin-top: 0.25rem;
+    overflow: hidden;
+  }
+  .fact-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    border-radius: 2px;
+  }
+
+  /* Error state */
+  .error-msg {
+    background: rgba(255,51,85,0.1);
+    border: 1px solid rgba(255,51,85,0.3);
+    color: var(--red);
+    padding: 0.75rem 1rem;
+    border-radius: 2px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    margin-top: 1rem;
+    display: none;
+  }
+
+  /* Loading spinner */
+  .spinner {
+    display: inline-block;
+    width: 18px; height: 18px;
+    border: 2px solid rgba(0,0,0,0.3);
+    border-top-color: #000;
+    border-radius: 50%;
+    animation: spin 0.6s linear infinite;
+    vertical-align: middle;
+    margin-right: 0.5rem;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Team color dot */
+  .team-dot {
+    display: inline-block;
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    margin-right: 0.4rem;
+    vertical-align: middle;
+  }
+
+  /* Divider */
+  .divider {
+    height: 1px;
+    background: var(--border);
+    margin: 0 1.5rem;
+  }
+
+  /* Responsive */
+  @media (max-width: 800px) {
+    main { grid-template-columns: 1fr; }
+    .stats-strip { gap: 1.5rem; flex-wrap: wrap; }
+    .matchup-row { grid-template-columns: 1fr 40px 1fr; }
+  }
+
+  /* Pulse animation for winner */
+  @keyframes winnerPulse {
+    0%, 100% { text-shadow: 0 0 20px rgba(255,184,0,0.3); }
+    50% { text-shadow: 0 0 40px rgba(255,184,0,0.6); }
+  }
+  .winner-name.active { animation: winnerPulse 2s ease-in-out infinite; }
+</style>
+</head>
+<body>
+
+<div class="orb orb-1"></div>
+<div class="orb orb-2"></div>
+<div class="orb orb-3"></div>
+
+<header>
+  <div class="logo-badge">ML · PREDICTIVE ENGINE · IPL 2008–2024</div>
+  <h1>IPL WINNER<br>PREDICTOR</h1>
+  <p class="subtitle">Random Forest · 1095 Matches · 17 Seasons</p>
+
+  <div class="stats-strip">
+    <div class="stat-item">
+      <div class="stat-num">1095</div>
+      <div class="stat-label">Matches Analyzed</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-num">17</div>
+      <div class="stat-label">IPL Seasons</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-num">19</div>
+      <div class="stat-label">Teams</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-num">56%</div>
+      <div class="stat-label">Model Accuracy</div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- Left: Prediction form -->
+  <div>
+    <div class="form-panel">
+      <div class="panel-header">
+        <div class="panel-icon">🏏</div>
+        <span class="panel-title">Configure Match</span>
+        <span class="panel-step">STEP 01</span>
+      </div>
+      <div class="form-body">
+
+        <!-- Team selection -->
+        <div class="matchup-row">
+          <div class="form-group" style="margin-bottom:0">
+            <label class="form-label">Team 1</label>
+            <select id="team1">
+              {% for team in teams %}
+              <option value="{{ team }}">{{ team }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="vs-badge">VS</div>
+          <div class="form-group" style="margin-bottom:0">
+            <label class="form-label">Team 2</label>
+            <select id="team2">
+              {% for team in teams %}
+              <option value="{{ team }}" {% if loop.index == 2 %}selected{% endif %}>{{ team }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <!-- Venue -->
+        <div class="form-group">
+          <label class="form-label">📍 Match Venue / City</label>
+          <select id="city">
+            {% for city in cities %}
+            <option value="{{ city }}">{{ city }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <!-- Toss winner -->
+        <div class="form-group">
+          <label class="form-label">🪙 Toss Won By</label>
+          <select id="toss_winner">
+            {% for team in teams %}
+            <option value="{{ team }}">{{ team }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <!-- Toss decision -->
+        <div class="form-group">
+          <label class="form-label">⚡ Toss Decision</label>
+          <div class="toggle-group">
+            <button class="toggle-btn active" data-val="field" onclick="selectToss(this)">🏃 Field First</button>
+            <button class="toggle-btn" data-val="bat" onclick="selectToss(this)">🏏 Bat First</button>
+          </div>
+          <input type="hidden" id="toss_decision" value="field">
+        </div>
+
+        <button class="predict-btn" onclick="predict()" id="predictBtn">
+          ⚡ PREDICT WINNER
+        </button>
+
+        <div class="error-msg" id="errorMsg"></div>
+      </div>
+    </div>
+
+    <!-- Result -->
+    <div class="result-panel" id="resultPanel" style="margin-top: 1.5rem;">
+      <div class="result-winner-card">
+        <div class="result-label">Predicted Winner</div>
+        <div class="trophy">🏆</div>
+        <div class="winner-name active" id="winnerName">—</div>
+        <div class="confidence-pill" id="confidencePill">0% confidence</div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="prob-section">
+        <div class="prob-header">Win Probability Breakdown</div>
+        <div class="prob-row">
+          <div class="prob-meta">
+            <span class="prob-team" id="probTeam1Label">Team 1</span>
+            <span class="prob-pct bar-t1" id="prob1">—</span>
+          </div>
+          <div class="prob-bar-track"><div class="prob-bar-fill bar-t1" id="bar1"></div></div>
+        </div>
+        <div class="prob-row">
+          <div class="prob-meta">
+            <span class="prob-team" id="probTeam2Label">Team 2</span>
+            <span class="prob-pct bar-t2" id="prob2">—</span>
+          </div>
+          <div class="prob-bar-track"><div class="prob-bar-fill bar-t2" id="bar2"></div></div>
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="insights-section">
+        <div class="insight-chip">
+          <div class="insight-key">Team 1 Win Rate</div>
+          <div class="insight-val positive" id="wr1">—</div>
+        </div>
+        <div class="insight-chip">
+          <div class="insight-key">Team 2 Win Rate</div>
+          <div class="insight-val positive" id="wr2">—</div>
+        </div>
+        <div class="insight-chip">
+          <div class="insight-key">Home Advantage</div>
+          <div class="insight-val neutral" id="homeAdv">—</div>
+        </div>
+        <div class="insight-chip">
+          <div class="insight-key">Toss Impact</div>
+          <div class="insight-val neutral">~51% Win Rate</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right: Sidebar -->
+  <div class="sidebar">
+
+    <!-- Leaderboard -->
+    <div class="stats-panel">
+      <div class="panel-header">
+        <div class="panel-icon">📊</div>
+        <span class="panel-title">IPL All-Time Wins</span>
+      </div>
+      <div class="leaderboard" id="leaderboard">
+        <!-- Populated by JS -->
+      </div>
+    </div>
+
+    <!-- Toss facts -->
+    <div class="fact-card">
+      <div class="fact-title">⚡ Toss Insights</div>
+      <div class="fact-stat">
+        <span class="fact-label">Overall Toss Win Rate</span>
+        <span class="fact-value">50.8%</span>
+      </div>
+      <div class="fact-bar-track"><div class="fact-bar-fill" style="width:50.8%"></div></div>
+
+      <div style="margin-top:1rem">
+      <div class="fact-stat">
+        <span class="fact-label">Field First Wins</span>
+        <span class="fact-value">53.6%</span>
+      </div>
+      <div class="fact-bar-track"><div class="fact-bar-fill" style="width:53.6%"></div></div>
+      </div>
+
+      <div style="margin-top:1rem">
+      <div class="fact-stat">
+        <span class="fact-label">Bat First Wins</span>
+        <span class="fact-value">45.3%</span>
+      </div>
+      <div class="fact-bar-track"><div class="fact-bar-fill" style="width:45.3%"></div></div>
+      </div>
+    </div>
+
+  </div>
+</main>
+
+<script>
+const TEAM_COLORS = {
+  'Mumbai Indians': '#004BA0',
+  'Chennai Super Kings': '#F7BC00',
+  'Kolkata Knight Riders': '#3B2E7E',
+  'Royal Challengers Bangalore': '#EC1C24',
+  'Royal Challengers Bengaluru': '#EC1C24',
+  'Rajasthan Royals': '#E91E8C',
+  'Kings XI Punjab': '#BF3B8E',
+  'Punjab Kings': '#ED1B24',
+  'Sunrisers Hyderabad': '#FF6600',
+  'Delhi Capitals': '#0078BC',
+  'Delhi Daredevils': '#0078BC',
+  'Gujarat Titans': '#1F3564',
+  'Lucknow Super Giants': '#A0E6FF',
+  'Deccan Chargers': '#FFC200',
+  'Gujarat Lions': '#F27900',
+  'Rising Pune Supergiant': '#9B2335',
+  'Rising Pune Supergiants': '#9B2335',
+  'Pune Warriors': '#1C3B8A',
+  'Kochi Tuskers Kerala': '#6B2D8B'
+};
+
+function getColor(team) {
+  return TEAM_COLORS[team] || '#FF6B00';
+}
+
+function selectToss(btn) {
+  document.querySelectorAll('.toggle-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('toss_decision').value = btn.dataset.val;
+}
+
+// Sync toss winner options with selected teams
+function syncTossOptions() {
+  const t1 = document.getElementById('team1').value;
+  const t2 = document.getElementById('team2').value;
+  const tw = document.getElementById('toss_winner');
+  const current = tw.value;
+  tw.innerHTML = '';
+  [t1, t2].forEach(t => {
+    const opt = document.createElement('option');
+    opt.value = t; opt.textContent = t;
+    if (t === current) opt.selected = true;
+    tw.appendChild(opt);
+  });
+}
+
+document.getElementById('team1').addEventListener('change', syncTossOptions);
+document.getElementById('team2').addEventListener('change', syncTossOptions);
+
+async function predict() {
+  const btn = document.getElementById('predictBtn');
+  const errMsg = document.getElementById('errorMsg');
+  errMsg.style.display = 'none';
+
+  const team1 = document.getElementById('team1').value;
+  const team2 = document.getElementById('team2').value;
+  const city = document.getElementById('city').value;
+  const toss_winner = document.getElementById('toss_winner').value;
+  const toss_decision = document.getElementById('toss_decision').value;
+
+  if (team1 === team2) {
+    errMsg.textContent = '⚠ Please select two different teams.';
+    errMsg.style.display = 'block';
+    return;
+  }
+
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> ANALYZING...';
+
+  try {
+    const res = await fetch('/predict', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ team1, team2, city, toss_winner, toss_decision })
+    });
+    const data = await res.json();
+
+    if (data.error) {
+      errMsg.textContent = '⚠ ' + data.error;
+      errMsg.style.display = 'block';
+      return;
+    }
+
+    showResult(data, team1, team2);
+  } catch(e) {
+    errMsg.textContent = '⚠ Prediction failed. Please try again.';
+    errMsg.style.display = 'block';
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '⚡ PREDICT WINNER';
+  }
+}
+
+function showResult(data, team1, team2) {
+  const panel = document.getElementById('resultPanel');
+  panel.style.display = 'none';
+
+  document.getElementById('winnerName').textContent = data.winner;
+  document.getElementById('confidencePill').textContent = `${data.confidence}% confidence`;
+  document.getElementById('probTeam1Label').innerHTML = `<span class="team-dot" style="background:${getColor(team1)}"></span>${team1}`;
+  document.getElementById('probTeam2Label').innerHTML = `<span class="team-dot" style="background:${getColor(team2)}"></span>${team2}`;
+  document.getElementById('prob1').textContent = data.team1_prob + '%';
+  document.getElementById('prob2').textContent = data.team2_prob + '%';
+  document.getElementById('wr1').textContent = data.team1_win_rate + '%';
+  document.getElementById('wr2').textContent = data.team2_win_rate + '%';
+  document.getElementById('homeAdv').textContent = data.home_advantage ? data.home_advantage.split(' ')[0] : 'None';
+
+  panel.style.display = 'block';
+
+  setTimeout(() => {
+    document.getElementById('bar1').style.width = data.team1_prob + '%';
+    document.getElementById('bar2').style.width = data.team2_prob + '%';
+  }, 100);
+
+  panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+// Load leaderboard
+async function loadLeaderboard() {
+  try {
+    const res = await fetch('/stats');
+    const data = await res.json();
+    const wins = data.team_wins;
+
+    // Only show active/notable teams
+    const notable = [
+      'Mumbai Indians','Chennai Super Kings','Kolkata Knight Riders',
+      'Royal Challengers Bangalore','Rajasthan Royals',
+      'Kings XI Punjab','Sunrisers Hyderabad','Delhi Capitals',
+      'Gujarat Titans','Lucknow Super Giants'
+    ];
+
+    const sorted = notable
+      .map(t => ({ team: t, wins: wins[t] || 0 }))
+      .sort((a,b) => b.wins - a.wins);
+
+    const maxWins = sorted[0].wins;
+    const lb = document.getElementById('leaderboard');
+    const ranks = ['gold','silver','bronze'];
+
+    lb.innerHTML = sorted.map((item, i) => `
+      <div class="lb-row">
+        <span class="lb-rank ${ranks[i] || ''}">${i+1}</span>
+        <div>
+          <div class="lb-team">
+            <span class="team-dot" style="background:${getColor(item.team)}"></span>
+            ${item.team.replace(' Indians',' MI').replace(' Super Kings',' CSK')
+              .replace(' Knight Riders',' KKR').replace(' Challengers Bangalore',' RCB')
+              .replace(' Royals',' RR').replace('Kings XI Punjab','KXIP')
+              .replace('Sunrisers Hyderabad','SRH').replace(' Capitals',' DC')
+              .replace('Gujarat Titans','GT').replace('Lucknow Super Giants','LSG')}
+          </div>
+          <div class="win-bar" style="width:${(item.wins/maxWins*100).toFixed(0)}%"></div>
+        </div>
+        <span class="lb-wins">${item.wins}W</span>
+      </div>
+    `).join('');
+  } catch(e) {}
+}
+
+loadLeaderboard();
+syncTossOptions();
+</script>
+</body>
+</html>
